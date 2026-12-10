@@ -8,7 +8,10 @@
 <!--
   ────────────────────────────────────────────────────────────────
   FILE: index.html  (cecespieces — public website)
-  LAST UPDATED: 2026-12-10_0110 UTC
+  LAST UPDATED: 2026-12-10_0120 UTC
+  CHANGE: 2026-12-10_0120 — Intro music: an original placeholder smooth-jazz loop
+          (gallery-music-placeholder_2026-12-10_0113.mp3) plays until a real track is
+          uploaded as gallery-music.mp3, which then takes over automatically.
   CHANGE: 2026-12-10_0110 — Intro gallery on/off from the hub (Gallery Walk page switch,
           public gallery row "walk", data.enabled). When off, the site opens straight to
           home and "Walk the Gallery" is hidden. The last setting is remembered on the
@@ -3526,9 +3529,10 @@ setInterval(async()=>{
   const IMG='https://raw.githubusercontent.com/modom123/cecethepieces/main/';
   // Real recorded soundtrack. Upload a licensed jazz track to the repo root
   // with this exact name (e.g. a free-for-commercial-use track from Pixabay
-  // Music). If the file is missing, the walk stays silent and the Sound
-  // button hides itself.
-  const GI_MUSIC_URL=IMG+'gallery-music.mp3';
+  // Music). Until then (file missing) the original placeholder loop plays;
+  // if neither loads, the walk stays silent and the Sound button hides.
+  const GI_MUSIC_URL='gallery-music.mp3';
+  const GI_MUSIC_FALLBACK='gallery-music-placeholder_2026-12-10_0113.mp3';   // added 2026-12-10_0120 UTC
   const GI_MUSIC_VOL=.55;
   const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -3756,7 +3760,15 @@ setInterval(async()=>{
   let muted=false, fadeT=null; try{ muted=localStorage.getItem('cece_gallery_muted')==='1'; }catch(e){}
   soundBtn.style.display='none';
   audio.addEventListener('canplay',()=>{ soundBtn.style.display=''; },{once:true});
-  audio.addEventListener('error',()=>{ soundBtn.style.display='none'; });
+  audio.addEventListener('error',()=>{
+    // No real track uploaded yet → switch to the placeholder loop (and keep playing if the walk has begun).
+    if(audio.src && /\/gallery-music\.mp3(\?|$)/.test(audio.src)){
+      audio.src=GI_MUSIC_FALLBACK;
+      if(started && !muted) audio.play().then(()=>fadeTo(GI_MUSIC_VOL,3000)).catch(()=>{});
+      return;
+    }
+    soundBtn.style.display='none';
+  });
   function fadeTo(v,ms,done){ clearInterval(fadeT); const from=audio.volume, steps=Math.max(1,Math.round(ms/50)); let k=0;
     fadeT=setInterval(()=>{ k++; audio.volume=Math.max(0,Math.min(1,from+(v-from)*k/steps)); if(k>=steps){ clearInterval(fadeT); done&&done(); } },50); }
   function syncSoundBtn(){ soundBtn.textContent=muted?'♪ Sound off':'♪ Sound'; soundBtn.setAttribute('aria-pressed',String(!muted)); }
