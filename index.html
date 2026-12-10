@@ -8,7 +8,11 @@
 <!--
   ────────────────────────────────────────────────────────────────
   FILE: index.html  (cecespieces — public website)
-  LAST UPDATED: 2026-11-11_2240 UTC
+  LAST UPDATED: 2026-12-10_0110 UTC
+  CHANGE: 2026-12-10_0110 — Intro gallery on/off from the hub (Gallery Walk page switch,
+          public gallery row "walk", data.enabled). When off, the site opens straight to
+          home and "Walk the Gallery" is hidden. The last setting is remembered on the
+          device so returning visitors don't see the gallery flash up before it closes.
   CHANGE: 2026-11-11_2240 — Donations on every page: a small "Support Cece" band (Donate, and Become a
           sponsor when packages are set) at the bottom of every page, from the hub's Donations & Sponsors.
   CHANGE: 2026-10-21_1830 — Gallery Walk splash: a cinematic, letterboxed
@@ -690,6 +694,7 @@ footer::before{display:none}
       --gold:#c9a45c;--gold2:#a8843f;--lav:#7c5cbf;--lav2:#9b7de0;--lav3:#5c3fa0;--ink:#1e1830;--muted:#4a4060;--line:rgba(124,92,191,.22);
       opacity:1;transition:opacity 1.4s ease}
   #gi.gi-hidden{display:none}
+  html.gi-off #giHeroLink{display:none}
   #gi.gi-leaving{opacity:0;pointer-events:none}
   #gi *{box-sizing:border-box}
   #gi button{font-family:inherit;cursor:pointer}
@@ -890,8 +895,11 @@ footer::before{display:none}
 (function(){
   // Decide synchronously (before the site paints) whether to show the walk.
   // The walk is the website's front page, so it shows on every visit.
+  // The hub can switch it off (gallery row "walk", data.enabled=false); the last
+  // known setting is cached on the device so the decision stays synchronous.
   var q=location.search, show=true;
   if(/[?&](nogallery|checkout)=?/.test(q)) show=false;
+  try{ if(localStorage.getItem('cece_gallery_off')==='1'){ show=false; document.documentElement.classList.add('gi-off'); } }catch(e){}
   if(show){ document.getElementById('gi').classList.remove('gi-hidden'); document.documentElement.style.overflow='hidden'; }
 })();
 </script>
@@ -925,7 +933,7 @@ footer::before{display:none}
       <button class="cta-btn cta-primary" onclick="goTo('shop')">Browse the Collection →</button>
       <button class="cta-btn cta-secondary" onclick="goTo('rentals')">Rent for an Event</button>
     </div>
-    <button onclick="openGalleryWalk()" style="background:none;border:0;margin-top:18px;font-family:inherit;font-size:.74rem;letter-spacing:.24em;text-transform:uppercase;color:var(--lav3);cursor:pointer">✦ Walk the Gallery</button>
+    <button id="giHeroLink" onclick="openGalleryWalk()" style="background:none;border:0;margin-top:18px;font-family:inherit;font-size:.74rem;letter-spacing:.24em;text-transform:uppercase;color:var(--lav3);cursor:pointer">✦ Walk the Gallery</button>
     <div class="hero-scroll"><div class="scroll-line"></div><span>Scroll</span></div>
   </section>
 
@@ -3598,7 +3606,7 @@ setInterval(async()=>{
   let giCfg;   // undefined = still loading, null = none saved
   try{
     fetch(`${SUPABASE_URL}/rest/v1/gallery?id=eq.walk&select=data`,{headers:{apikey:SUPABASE_KEY,Authorization:`Bearer ${SUPABASE_KEY}`}})
-      .then(r=>r.ok?r.json():[]).then(rows=>{ const d=rows&&rows[0]&&rows[0].data; giCfg=(d&&Array.isArray(d.slots))?d.slots:null; })
+      .then(r=>r.ok?r.json():[]).then(rows=>{ const d=rows&&rows[0]&&rows[0].data; giCfg=(d&&Array.isArray(d.slots))?d.slots:null; giApplyEnabled(!(d&&d.enabled===false)); })
       .catch(()=>{ giCfg=null; });
   }catch(e){ giCfg=null; }
   setTimeout(()=>{ if(giCfg===undefined) giCfg=null; },8000);
@@ -3783,6 +3791,25 @@ setInterval(async()=>{
   }
   gi.querySelectorAll('[data-gi-skip]').forEach(b=>b.onclick=()=>leave('home'));
   gi.querySelectorAll('[data-gi-go]').forEach(b=>b.onclick=()=>leave(b.dataset.giGo));
+
+  // ── on/off from the hub (added 2026-12-10_0110 UTC) ──
+  // Off: close the gate if it's showing and not yet entered, hide the hero link,
+  // remember it. On: forget the "off" memory; if the gate was skipped only because
+  // of that memory and the page has just loaded, open it now.
+  const giLoadedAt=Date.now();
+  function giApplyEnabled(on){
+    const wasOff=document.documentElement.classList.contains('gi-off');
+    try{ if(on) localStorage.removeItem('cece_gallery_off'); else localStorage.setItem('cece_gallery_off','1'); }catch(e){}
+    document.documentElement.classList.toggle('gi-off',!on);
+    if(!on){
+      if(!started && !gi.classList.contains('gi-hidden')){
+        gi.classList.add('gi-hidden'); document.documentElement.style.overflow='';
+        audio.removeAttribute('src'); audio.load();
+      }
+    } else if(wasOff && Date.now()-giLoadedAt<1500 && !/[?&](nogallery|checkout)=?/.test(location.search)){
+      window.openGalleryWalk();
+    }
+  }
 
   // Re-open from the site ("Walk the Gallery")
   window.openGalleryWalk=function(){
